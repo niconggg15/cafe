@@ -507,7 +507,7 @@ public function batal(Pesanan $p): void
 }
 ```
 
-> Catatan untuk README: pengembalian stok memakai resep saat ini. Bila resep diubah setelah pesanan dibuat, jumlah yang kembali bisa berbeda. Tulis ini sebagai keputusan atau keterbatasan.
+> Catatan untuk README: pengembalian stok memakai snapshot resep transaksi. Jika resep diubah setelah pesanan dibuat, stok dikembalikan berdasarkan takaran yang benar-benar dipakai saat pesanan tersebut dibuat.
 
 ### D7. `MenuStatusService` (butir 5)
 
