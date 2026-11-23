@@ -15,8 +15,17 @@ class PesananController extends Controller
 {
     public function baru(): View
     {
+        $menus = Menu::with('resep')
+            ->get()
+            ->sortBy(function (Menu $menu) {
+                $aktif = $menu->status === 'Aktif' && $menu->resep->isNotEmpty();
+
+                return ($aktif ? '0|' : '1|').mb_strtolower($menu->nama_menu);
+            })
+            ->values();
+
         return view('kasir.pesanan-baru', [
-            'menus' => Menu::with('resep')->orderBy('nama_menu')->get(),
+            'menus' => $menus,
             'kategoriMenus' => DB::table('kategori_menu')->orderBy('nama_kategori')->pluck('nama_kategori'),
         ]);
     }
