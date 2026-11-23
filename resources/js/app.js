@@ -113,7 +113,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         const materialCount = rows.querySelectorAll('[data-recipe-row]').length;
         emptyState.textContent = materialCount > 0
-            ? 'Bahan sudah ditambahkan. Klik Simpan Resep untuk menyimpannya.'
+            ? 'Bahan sudah ditambahkan. Klik Simpan pada baris bahan untuk menyimpan takarannya.'
             : 'Resep belum dibuat untuk menu ini. Tambahkan minimal satu bahan dan takaran untuk membuat formulanya.';
         if (recipeBadge) {
             recipeBadge.textContent = materialCount > 0 ? `Draf: ${materialCount} bahan` : 'Belum ada resep';
@@ -155,14 +155,23 @@ document.addEventListener('DOMContentLoaded', () => {
             const input = document.createElement('input');
             input.className = 'table-input';
             input.type = 'number';
-            input.min = '0';
+            input.min = '0.001';
             input.step = '0.001';
             input.required = true;
             input.name = `bahan[${id}]`;
             amountCell.append(input);
             const unit = document.createElement('td');
             unit.textContent = option.dataset.unit;
-            row.append(name, amountCell, unit);
+            const actionCell = document.createElement('td');
+            const saveButton = document.createElement('button');
+            saveButton.className = 'button button-small button-primary';
+            saveButton.type = 'submit';
+            saveButton.setAttribute('formaction', form.dataset.rowSaveUrl);
+            saveButton.name = 'bahan_id';
+            saveButton.value = id;
+            saveButton.textContent = 'Simpan';
+            actionCell.append(saveButton);
+            row.append(name, amountCell, unit, actionCell);
             rows.append(row);
         }
 
