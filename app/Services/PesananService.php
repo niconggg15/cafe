@@ -190,10 +190,23 @@ class PesananService
             $menuIds = $pesanan->detail->pluck('menu_id')->all();
             $perubahanStok = [];
             foreach ($pesanan->detail as $detail) {
-                foreach ($detail->menu->resep as $resep) {
-                    $bahanId = $resep->bahan_id;
+                $snapshotResep = is_array($detail->resep_saat_transaksi)
+                    ? $detail->resep_saat_transaksi
+                    : [];
+                $resepDipakai = $snapshotResep !== []
+                    ? $snapshotResep
+                    : $detail->menu->resep->map(fn ($resep) => [
+                        'bahan_id' => $resep->bahan_id,
+                        'takaran' => $resep->takaran,
+                    ])->all();
+
+                foreach ($resepDipakai as $resep) {
+                    $bahanId = (int) ($resep['bahan_id'] ?? 0);
+                    if ($bahanId === 0) {
+                        continue;
+                    }
                     $perubahanStok[$bahanId] = ($perubahanStok[$bahanId] ?? 0)
-                        + (float) $resep->takaran * $detail->jumlah;
+                        + (float) ($resep['takaran'] ?? 0) * $detail->jumlah;
                 }
             }
 
