@@ -134,4 +134,4 @@ Catatan:
 
 - Akun pelanggan demo tersimpan sebagai `User` berperan `Pelanggan` agar Kasir dapat mencari dan mereset password-nya. Pesanan web tidak berelasi dengan pelanggan.
 - Beberapa pesanan boleh menggunakan nomor meja yang sama; pembatasan meja hanya 1–10.
-- Pembatalan pesanan `Baru` oleh Kasir mengembalikan stok menggunakan resep terkini, sesuai keputusan yang dicatat di README.
+- Pembatalan pesanan `Baru` oleh Kasir mengembalikan stok menggunakan snapshot resep yang disimpan pada detail transaksi.
