@@ -15,7 +15,15 @@ class MenuStatusService
         }
 
         foreach ($query->get() as $menu) {
-            if ($menu->status === 'Nonaktif' || $menu->resep->isEmpty()) {
+            if ($menu->resep->isEmpty()) {
+                if ($menu->status !== 'Nonaktif') {
+                    $menu->update(['status' => 'Nonaktif']);
+                }
+
+                continue;
+            }
+
+            if ($menu->status === 'Nonaktif') {
                 continue;
             }
 
