@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Web;
 use App\Http\Controllers\Controller;
 use App\Models\Menu;
 use App\Models\User;
+use App\Services\MenuStatusService;
 use App\Services\NomorHp;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -14,10 +15,12 @@ use Illuminate\View\View;
 
 class KasirController extends Controller
 {
-    public function daftarMenu(): View
+    public function daftarMenu(MenuStatusService $menuStatus): View
     {
+        $menuStatus->segarkan();
+
         return view('kasir.daftar-menu', [
-            'menus' => Menu::orderBy('nama_menu')->paginate(20),
+            'menus' => Menu::with('resep')->orderBy('nama_menu')->paginate(20),
         ]);
     }
 
