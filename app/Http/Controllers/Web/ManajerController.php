@@ -133,14 +133,17 @@ class ManajerController extends Controller
         return redirect()->route('manajer.bahan')->with('success', 'Data bahan berhasil diperbarui.');
     }
 
-    public function hapusBahan(Bahan $bahan): RedirectResponse
+    public function hapusBahan(Bahan $bahan, MenuStatusService $menuStatus): RedirectResponse
     {
-        if ((float) $bahan->stok > 0 || $bahan->resep()->exists() || $bahan->stokMasuk()->exists()) {
-            return redirect()->route('manajer.bahan')
-                ->with('error', 'Bahan tidak dapat dihapus karena masih memiliki stok atau riwayat.');
-        }
+        $menuIds = $bahan->resep()->pluck('menu_id')->unique()->all();
 
-        $bahan->delete();
+        DB::transaction(function () use ($bahan) {
+            $bahan->resep()->delete();
+            $bahan->stokMasuk()->delete();
+            $bahan->delete();
+        });
+
+        $menuStatus->segarkan($menuIds);
 
         return redirect()->route('manajer.bahan')->with('success', 'Data bahan berhasil dihapus.');
     }
@@ -171,7 +174,7 @@ class ManajerController extends Controller
         if ($menu) {
             $menu->update($data);
         } else {
-            $menu = Menu::create($data + ['status' => 'Habis']);
+            $menu = Menu::create($data + ['status' => 'Nonaktif']);
         }
 
         $menuStatus->segarkan([$menu->id]);
@@ -184,6 +187,14 @@ class ManajerController extends Controller
 
     public function ubahStatusMenu(Menu $menu, MenuStatusService $menuStatus): RedirectResponse
     {
+        if (! $menu->resep()->exists()) {
+            if ($menu->status !== 'Nonaktif') {
+                $menu->update(['status' => 'Nonaktif']);
+            }
+
+            return back()->with('error', 'Menu tidak dapat diaktifkan sebelum resep dibuat.');
+        }
+
         $menu->status = $menu->status === 'Nonaktif' ? 'Aktif' : 'Nonaktif';
         $menu->save();
 
@@ -245,13 +256,18 @@ class ManajerController extends Controller
             return back()->withErrors(['bahan' => 'Salah satu bahan resep tidak ditemukan.'])->withInput();
         }
         DB::transaction(function () use ($data, $resep, $menuStatus) {
-            Resep::where('menu_id', $data['menu_id'])->delete();
+            $menu = Menu::whereKey($data['menu_id'])->lockForUpdate()->firstOrFail();
+            $sudahAdaResep = $menu->resep()->exists();
+            $menu->resep()->delete();
             foreach ($resep as $item) {
                 Resep::create([
                     'menu_id' => $data['menu_id'],
                     'bahan_id' => $item['bahan_id'],
                     'takaran' => $item['takaran'],
                 ]);
+            }
+            if (! $sudahAdaResep && $menu->status === 'Nonaktif') {
+                $menu->update(['status' => 'Habis']);
             }
             $menuStatus->segarkan([(int) $data['menu_id']]);
         });
@@ -260,6 +276,41 @@ class ManajerController extends Controller
         $pesan = $menu->status === 'Habis'
             ? 'Resep berhasil disimpan, tetapi status menu tetap Habis karena stok bahan belum mencukupi.'
             : 'Resep berhasil disimpan.';
+
+        return redirect()->route('manajer.resep', ['menu_id' => $data['menu_id']])
+            ->with('success', $pesan);
+    }
+
+    public function simpanTakaranResep(Request $request, MenuStatusService $menuStatus): RedirectResponse
+    {
+        $data = $request->validate([
+            'menu_id' => ['required', 'exists:menu,id'],
+            'bahan_id' => ['required', 'integer', 'exists:bahan,id'],
+            'bahan' => ['required', 'array'],
+            'bahan.*' => ['nullable', 'numeric', 'gt:0'],
+        ]);
+        $takaran = $data['bahan'][$data['bahan_id']] ?? null;
+        if ($takaran === null || $takaran === '') {
+            return back()->withErrors(['bahan' => 'Masukkan takaran untuk bahan yang akan disimpan.'])->withInput();
+        }
+
+        DB::transaction(function () use ($data, $menuStatus, $takaran) {
+            $menu = Menu::whereKey($data['menu_id'])->lockForUpdate()->firstOrFail();
+            $sudahAdaResep = $menu->resep()->exists();
+            $menu->resep()->updateOrCreate(
+                ['bahan_id' => $data['bahan_id']],
+                ['takaran' => $takaran],
+            );
+            if (! $sudahAdaResep && $menu->status === 'Nonaktif') {
+                $menu->update(['status' => 'Habis']);
+            }
+            $menuStatus->segarkan([(int) $data['menu_id']]);
+        });
+
+        $menu = Menu::findOrFail($data['menu_id']);
+        $pesan = $menu->status === 'Habis'
+            ? 'Takaran disimpan, tetapi status menu tetap Habis karena stok bahan belum mencukupi.'
+            : 'Takaran bahan berhasil disimpan.';
 
         return redirect()->route('manajer.resep', ['menu_id' => $data['menu_id']])
             ->with('success', $pesan);
@@ -274,13 +325,11 @@ class ManajerController extends Controller
 
         DB::transaction(function () use ($menu) {
             $menu->resep()->delete();
-            if ($menu->status !== 'Nonaktif') {
-                $menu->update(['status' => 'Habis']);
-            }
+            $menu->update(['status' => 'Nonaktif']);
         });
 
         return redirect()->route('manajer.resep', ['menu_id' => $menu->id])
-            ->with('success', 'Resep berhasil dihapus. Status menu menjadi Habis sampai resep dibuat kembali.');
+            ->with('success', 'Resep berhasil dihapus. Status menu menjadi Nonaktif sampai resep dibuat kembali.');
     }
 
     public function stokMasuk(): View
