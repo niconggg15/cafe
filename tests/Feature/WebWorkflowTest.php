@@ -164,7 +164,7 @@ class WebWorkflowTest extends TestCase
         $this->assertSame(63, Resep::count());
     }
 
-    public function test_cancellation_restores_stock_using_the_current_recipe(): void
+    public function test_cancellation_restores_stock_using_the_transaction_recipe_snapshot(): void
     {
         $bahan = Bahan::create([
             'nama_bahan' => 'Biji kopi',
@@ -185,7 +185,7 @@ class WebWorkflowTest extends TestCase
         Resep::where('menu_id', $menu->id)->update(['takaran' => 20]);
         $service->batalkan($pesanan);
 
-        $this->assertSame(520.0, (float) $bahan->fresh()->stok);
+        $this->assertSame(500.0, (float) $bahan->fresh()->stok);
         $this->assertSame('Dibatalkan', $pesanan->fresh()->status);
     }
 
@@ -293,6 +293,65 @@ class WebWorkflowTest extends TestCase
         $this->actingAs($manajer)->get(route('kasir.pesanan.baru'))->assertForbidden();
     }
 
+    public function test_menu_without_recipe_is_not_shown_as_active_in_cashier_list(): void
+    {
+        $kasir = User::create([
+            'nama' => 'Kasir',
+            'no_hp' => '081111111111',
+            'password' => Hash::make('password'),
+            'role' => 'Kasir',
+        ]);
+        $steak = Menu::create([
+            'nama_menu' => 'Steak',
+            'kategori' => 'Makanan',
+            'harga_jual' => 100000,
+            'status' => 'Aktif',
+        ]);
+
+        $this->actingAs($kasir)
+            ->get(route('kasir.menu'))
+            ->assertOk()
+            ->assertSee('Steak')
+            ->assertSee('Nonaktif');
+
+        $this->assertSame('Nonaktif', $steak->fresh()->status);
+    }
+
+    public function test_cashier_menu_order_places_inactive_or_without_recipe_menus_last(): void
+    {
+        $kasir = User::create([
+            'nama' => 'Kasir',
+            'no_hp' => '081111111111',
+            'password' => Hash::make('password'),
+            'role' => 'Kasir',
+        ]);
+        $bahan = Bahan::create(['nama_bahan' => 'Susu', 'satuan' => 'ml', 'stok' => 100]);
+        Menu::create([
+            'nama_menu' => 'Steak',
+            'kategori' => 'Makanan',
+            'harga_jual' => 100000,
+            'status' => 'Nonaktif',
+        ]);
+        $aktif = Menu::create([
+            'nama_menu' => 'Teh Lemon',
+            'kategori' => 'Minuman',
+            'harga_jual' => 18000,
+            'status' => 'Aktif',
+        ]);
+        Resep::create(['menu_id' => $aktif->id, 'bahan_id' => $bahan->id, 'takaran' => 20]);
+        Menu::create([
+            'nama_menu' => 'Mocha',
+            'kategori' => 'Minuman',
+            'harga_jual' => 32000,
+            'status' => 'Habis',
+        ]);
+
+        $this->actingAs($kasir)
+            ->get(route('kasir.pesanan.baru'))
+            ->assertOk()
+            ->assertSeeInOrder(['Teh Lemon', 'Mocha', 'Steak']);
+    }
+
     public function test_cashier_and_manager_screens_render_with_live_laravel_data(): void
     {
         $this->seed(KategoriMenuSeeder::class);
@@ -369,11 +428,49 @@ class WebWorkflowTest extends TestCase
             ->assertSee('100,000 ml')
             ->assertSee('Penjualan per menu')
             ->assertSee('Kopi Senja')
-            ->assertSeeInOrder(['Dashboard', 'Bahan'])
+            ->assertSeeInOrder(['Dashboard', 'Bahan', 'Menu', 'Resep'])
             ->assertDontSee('Akses cepat');
         $this->actingAs($manajer)
             ->get(route('manajer.bahan'))
             ->assertSee('Ganti Password');
+    }
+
+    public function test_sales_report_shows_per_menu_servings_and_the_overall_total(): void
+    {
+        $kasir = User::create([
+            'nama' => 'Kasir',
+            'no_hp' => '081111111111',
+            'password' => Hash::make('password'),
+            'role' => 'Kasir',
+        ]);
+        $manager = User::create([
+            'nama' => 'Manajer',
+            'no_hp' => '082222222222',
+            'password' => Hash::make('password'),
+            'role' => 'Manajer',
+        ]);
+        $bahan = Bahan::create(['nama_bahan' => 'Susu', 'satuan' => 'ml', 'stok' => 100]);
+        $cappuccino = Menu::create(['nama_menu' => 'Cappuccino', 'harga_jual' => 28000, 'status' => 'Aktif']);
+        $kentangGoreng = Menu::create(['nama_menu' => 'Kentang Goreng', 'harga_jual' => 25000, 'status' => 'Aktif']);
+        Resep::create(['menu_id' => $cappuccino->id, 'bahan_id' => $bahan->id, 'takaran' => 10]);
+        Resep::create(['menu_id' => $kentangGoreng->id, 'bahan_id' => $bahan->id, 'takaran' => 10]);
+
+        $this->actingAs($kasir)
+            ->post(route('kasir.pesanan.simpan'), [
+                'items' => [$cappuccino->id => 2, $kentangGoreng->id => 1],
+                'no_meja' => 2,
+                'metode_bayar' => 'Tunai',
+            ])
+            ->assertRedirect();
+
+        $this->actingAs($manager)
+            ->get(route('manajer.laporan'))
+            ->assertOk()
+            ->assertSee('<td class="table-primary">Cappuccino</td><td>2</td>', false)
+            ->assertSee('<td class="table-primary">Kentang Goreng</td><td>1</td>', false)
+            ->assertSee('<th>Total</th>', false)
+            ->assertSee('<th>3</th>', false)
+            ->assertSee('<th>Rp81.000</th>', false);
     }
 
     public function test_manager_minimum_stock_page_shows_status_and_separate_units(): void
@@ -619,10 +716,12 @@ class WebWorkflowTest extends TestCase
         $this->post(route('manajer.stok-masuk.simpan'), [
             'bahan_id' => $bahan->id,
             'tanggal' => '2026-11-15',
-            'jumlah' => 150,
+            'jumlah' => 100,
         ])->assertRedirect();
 
-        $this->assertSame(150.0, (float) $bahan->fresh()->stok);
+        $this->assertSame(100.0, (float) $bahan->fresh()->stok);
+        $this->assertDatabaseHas('stok_masuk', ['bahan_id' => $bahan->id, 'jumlah' => 100]);
+        $this->get(route('manajer.stok-masuk'))->assertSee('<td>100 ml</td>', false);
         $this->assertSame('Aktif', $menu->fresh()->status);
         $this->assertDatabaseHas('stok_masuk', ['bahan_id' => $bahan->id, 'user_id' => $manager->id]);
     }
@@ -679,7 +778,7 @@ class WebWorkflowTest extends TestCase
         $this->assertDatabaseMissing('bahan', ['id' => $bahan->id]);
     }
 
-    public function test_manager_cannot_delete_or_change_unit_of_material_with_history(): void
+    public function test_manager_can_delete_material_with_history(): void
     {
         $manager = User::create([
             'nama' => 'Manajer',
@@ -706,11 +805,18 @@ class WebWorkflowTest extends TestCase
             ])
             ->assertSessionHasErrors('satuan');
 
+        $this->get(route('manajer.bahan'))
+            ->assertSee('Hapus')
+            ->assertDontSee('disabled title="Tidak dapat dihapus karena masih memiliki stok atau riwayat."', false);
+
         $this->delete(route('manajer.bahan.hapus', $bahan))
             ->assertRedirect(route('manajer.bahan'))
-            ->assertSessionHas('error');
+            ->assertSessionHas('success');
 
-        $this->assertDatabaseHas('bahan', ['id' => $bahan->id, 'satuan' => 'ml']);
+        $this->assertDatabaseMissing('bahan', ['id' => $bahan->id]);
+        $this->assertDatabaseMissing('resep', ['bahan_id' => $bahan->id]);
+        $this->assertDatabaseMissing('stok_masuk', ['bahan_id' => $bahan->id]);
+        $this->assertSame('Nonaktif', $menu->fresh()->status);
     }
 
     public function test_manager_can_toggle_menu_status_from_menu_list(): void
@@ -724,6 +830,7 @@ class WebWorkflowTest extends TestCase
         $bahan = Bahan::create(['nama_bahan' => 'Susu', 'satuan' => 'ml', 'stok' => 50]);
         $menu = Menu::create(['nama_menu' => 'Latte', 'harga_jual' => 25000, 'status' => 'Aktif']);
         Resep::create(['menu_id' => $menu->id, 'bahan_id' => $bahan->id, 'takaran' => 10]);
+        $menuTanpaResep = Menu::create(['nama_menu' => 'Menu Lama', 'harga_jual' => 15000, 'status' => 'Aktif']);
 
         $this->actingAs($manager)
             ->get(route('manajer.bahan'))
@@ -733,7 +840,14 @@ class WebWorkflowTest extends TestCase
 
         $this->get(route('manajer.menu'))
             ->assertOk()
-            ->assertSee('Nonaktifkan');
+            ->assertSee('Nonaktifkan')
+            ->assertSee('Menu Lama')
+            ->assertSee('disabled title="Tambahkan resep sebelum mengaktifkan menu."', false);
+
+        $this->patch(route('manajer.menu.status', $menuTanpaResep))
+            ->assertRedirect()
+            ->assertSessionHas('error');
+        $this->assertSame('Nonaktif', $menuTanpaResep->fresh()->status);
 
         $this->patch(route('manajer.menu.status', $menu))
             ->assertRedirect();
@@ -820,14 +934,20 @@ class WebWorkflowTest extends TestCase
         $menu = Menu::where('nama_menu', 'Latte')->firstOrFail();
         $menuUrl = route('manajer.menu');
         $resepUrl = route('manajer.resep', ['menu_id' => $menu->id]);
-        $this->assertSame('Habis', $menu->status);
+        $this->assertSame('Nonaktif', $menu->status);
 
         $this->get($menuUrl)
             ->assertOk()
             ->assertSee('Latte')
+            ->assertSee('Nonaktif')
             ->assertSee('Belum ada resep')
+            ->assertSee('disabled title="Tambahkan resep sebelum mengaktifkan menu."', false)
             ->assertSee($resepUrl)
             ->assertDontSee('Resep belum dibuat untuk menu ini.');
+        $this->patch(route('manajer.menu.status', $menu))
+            ->assertRedirect($menuUrl)
+            ->assertSessionHas('error');
+        $this->assertSame('Nonaktif', $menu->fresh()->status);
         $this->get($resepUrl)
             ->assertOk()
             ->assertSee('Resep belum dibuat untuk menu ini.');
@@ -854,6 +974,7 @@ class WebWorkflowTest extends TestCase
         $this->get($resepUrl)
             ->assertOk()
             ->assertSee('Susu')
+            ->assertSee('Simpan')
             ->assertDontSee('Resep belum dibuat untuk menu ini.');
         $this->get($menuUrl)->assertSee('1 bahan');
     }
@@ -958,7 +1079,7 @@ class WebWorkflowTest extends TestCase
         $this->assertDatabaseHas('detail_pesanan', ['menu_id' => $menu->id]);
     }
 
-    public function test_manager_can_delete_whole_recipe_and_menu_becomes_habis(): void
+    public function test_manager_can_delete_whole_recipe_and_menu_becomes_nonactive(): void
     {
         $manager = User::create([
             'nama' => 'Manajer',
@@ -974,14 +1095,58 @@ class WebWorkflowTest extends TestCase
             ->get(route('manajer.resep', ['menu_id' => $menu->id]))
             ->assertOk()
             ->assertDontSee('Hapus')
-            ->assertDontSee('Aksi');
+            ->assertSee('Aksi')
+            ->assertSee('Simpan');
 
         $this->actingAs($manager)
             ->delete(route('manajer.resep.hapus', $menu))
             ->assertRedirect(route('manajer.resep', ['menu_id' => $menu->id]));
 
         $this->assertDatabaseMissing('resep', ['menu_id' => $menu->id]);
-        $this->assertSame('Habis', $menu->fresh()->status);
+        $this->assertSame('Nonaktif', $menu->fresh()->status);
+    }
+
+    public function test_manager_can_update_one_recipe_measurement(): void
+    {
+        $manager = User::create([
+            'nama' => 'Manajer',
+            'no_hp' => '081111111111',
+            'password' => Hash::make('password'),
+            'role' => 'Manajer',
+        ]);
+        $bahan = Bahan::create([
+            'nama_bahan' => 'Susu',
+            'satuan' => 'ml',
+            'stok' => 100,
+            'batas_minimum' => 0,
+            'harga_per_satuan' => 0,
+        ]);
+        $menu = Menu::create([
+            'nama_menu' => 'Latte',
+            'kategori' => 'Kopi',
+            'harga_jual' => 25000,
+            'status' => 'Aktif',
+        ]);
+        Resep::create([
+            'menu_id' => $menu->id,
+            'bahan_id' => $bahan->id,
+            'takaran' => 20,
+        ]);
+
+        $this->actingAs($manager)
+            ->post(route('manajer.resep.takaran.simpan'), [
+                'menu_id' => $menu->id,
+                'bahan_id' => $bahan->id,
+                'bahan' => [$bahan->id => 35],
+            ])
+            ->assertRedirect(route('manajer.resep', ['menu_id' => $menu->id]))
+            ->assertSessionHas('success', 'Takaran bahan berhasil disimpan.');
+
+        $this->assertDatabaseHas('resep', [
+            'menu_id' => $menu->id,
+            'bahan_id' => $bahan->id,
+            'takaran' => 35,
+        ]);
     }
 
     public function test_manager_can_save_recipe_without_stock_and_receives_availability_message(): void
