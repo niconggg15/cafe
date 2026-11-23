@@ -29,6 +29,15 @@
                     <tr><td colspan="3" class="empty-state">Tidak ada penjualan pada rentang tanggal ini.</td></tr>
                 @endforelse
                 </tbody>
+                @if ($penjualan->isNotEmpty())
+                    <tfoot>
+                        <tr>
+                            <th>Total</th>
+                            <th>{{ $penjualan->sum('jumlah_terjual') }}</th>
+                            <th>Rp{{ number_format($penjualan->sum('total_penjualan'), 0, ',', '.') }}</th>
+                        </tr>
+                    </tfoot>
+                @endif
             </table></div>
         @elseif ($tab === 'bahan-menipis')
             <div class="table-wrap"><table>

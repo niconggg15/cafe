@@ -21,12 +21,10 @@
                             <td>
                                 <div class="table-actions">
                                     <a class="button button-small button-secondary" href="{{ route('manajer.bahan', ['edit_bahan_id' => $bahan->id, 'page' => $bahans->currentPage()]) }}#edit-bahan">Ubah</a>
-                                    @if ((int) $bahan->resep_count === 0 && (int) $bahan->stok_masuk_count === 0 && (float) $bahan->stok <= 0)
-                                        <form method="POST" action="{{ route('manajer.bahan.hapus', $bahan) }}" onsubmit="return confirm('Hapus bahan ini?')">
-                                            @csrf @method('DELETE')
-                                            <button class="button button-small button-danger" type="submit">Hapus</button>
-                                        </form>
-                                    @endif
+                                    <form method="POST" action="{{ route('manajer.bahan.hapus', $bahan) }}" onsubmit="return confirm('Hapus bahan ini beserta riwayat dan penggunaannya pada resep?')">
+                                        @csrf @method('DELETE')
+                                        <button class="button button-small button-danger" type="submit">Hapus</button>
+                                    </form>
                                 </div>
                             </td>
                         </tr>

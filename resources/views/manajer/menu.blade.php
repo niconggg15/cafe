@@ -14,10 +14,11 @@
                     <tbody>
                     @forelse ($menus as $menu)
                         <tr>
+                            @php($statusMenu = $menu->resep_count === 0 ? 'Nonaktif' : $menu->status)
                             <td class="table-primary">{{ $menu->nama_menu }}</td>
                             <td>{{ $menu->kategori }}</td>
                             <td>Rp{{ number_format($menu->harga_jual, 0, ',', '.') }}</td>
-                            <td><span class="badge badge-{{ $menu->status === 'Aktif' ? 'green' : 'muted' }}">{{ $menu->status }}</span></td>
+                            <td><span class="badge badge-{{ $statusMenu === 'Aktif' ? 'green' : 'muted' }}">{{ $statusMenu }}</span></td>
                             <td>
                                 @if ($menu->resep_count > 0)
                                     <span class="badge badge-green">{{ $menu->resep_count }} bahan</span>
@@ -29,12 +30,18 @@
                                 <div class="table-actions">
                                     <a class="button button-small button-secondary" href="{{ route('manajer.resep', ['menu_id' => $menu->id]) }}">Kelola Resep</a>
                                     <a class="button button-small button-secondary" href="{{ route('manajer.menu', ['edit_menu_id' => $menu->id, 'page' => $menus->currentPage()]) }}#edit-menu">Ubah</a>
-                                    <form method="POST" action="{{ route('manajer.menu.status', $menu) }}">
-                                        @csrf @method('PATCH')
-                                        <button class="button button-small {{ $menu->status === 'Nonaktif' ? 'button-primary' : 'button-secondary' }}" type="submit">
-                                            {{ $menu->status === 'Nonaktif' ? 'Aktifkan' : 'Nonaktifkan' }}
+                                    @if ($menu->resep_count > 0)
+                                        <form method="POST" action="{{ route('manajer.menu.status', $menu) }}">
+                                            @csrf @method('PATCH')
+                                            <button class="button button-small {{ $statusMenu === 'Nonaktif' ? 'button-primary' : 'button-secondary' }}" type="submit">
+                                                {{ $statusMenu === 'Nonaktif' ? 'Aktifkan' : 'Nonaktifkan' }}
+                                            </button>
+                                        </form>
+                                    @else
+                                        <button class="button button-small button-primary" type="button" disabled title="Tambahkan resep sebelum mengaktifkan menu.">
+                                            Aktifkan
                                         </button>
-                                    </form>
+                                    @endif
                                 </div>
                             </td>
                         </tr>

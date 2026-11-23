@@ -17,6 +17,7 @@
                     <label>Tanggal<input type="date" name="tanggal" value="{{ now()->toDateString() }}" required></label>
                     <label>Bahan<select name="bahan_id" required>@foreach ($bahans as $bahan)<option value="{{ $bahan->id }}">{{ $bahan->nama_bahan }}</option>@endforeach</select></label>
                     <label>Jumlah (satuan bahan)<input type="number" name="jumlah" min="0.001" step="0.001" required></label>
+                    <small>Masukkan jumlah tanpa pemisah ribuan. Contoh: ketik 100 untuk menambah 100 satuan.</small>
                     <button class="button button-primary" type="submit">Simpan Stok Masuk</button>
                 </form>
             @endif

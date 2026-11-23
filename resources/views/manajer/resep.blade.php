@@ -31,20 +31,21 @@
             @if ($selectedMenu->resep->isEmpty())
                 <p class="system-note" id="recipe-empty-state">Resep belum dibuat untuk menu ini. Tambahkan minimal satu bahan dan takaran untuk membuat formulanya.</p>
             @endif
-            <form method="POST" action="{{ route('manajer.resep.simpan') }}" id="recipe-form">
+            <form method="POST" action="{{ route('manajer.resep.simpan') }}" id="recipe-form" data-row-save-url="{{ route('manajer.resep.takaran.simpan') }}">
                 @csrf
                 <input type="hidden" name="menu_id" value="{{ $selectedMenu->id }}">
                 <div class="table-wrap">
                     <table class="recipe-table">
-                        <thead><tr><th>Bahan</th><th>Takaran</th><th>Satuan dasar</th></tr></thead>
+                        <thead><tr><th>Bahan</th><th>Takaran</th><th>Satuan dasar</th><th>Aksi</th></tr></thead>
                         <tbody id="recipe-rows">
                         @foreach ($bahans as $bahan)
                             @php($takaran = $resepForm[$bahan->id] ?? null)
                             @if ($takaran !== null && $takaran !== '')
                                 <tr data-recipe-row data-bahan-id="{{ $bahan->id }}">
                                     <td>{{ $bahan->nama_bahan }}</td>
-                                    <td><input class="table-input" type="number" name="bahan[{{ $bahan->id }}]" value="{{ $takaran }}" min="0" step="0.001" required></td>
+                                    <td><input class="table-input" type="number" name="bahan[{{ $bahan->id }}]" value="{{ $takaran }}" min="0.001" step="0.001" required></td>
                                     <td>{{ $bahan->satuan }}</td>
+                                    <td><button class="button button-small button-primary" type="submit" formaction="{{ route('manajer.resep.takaran.simpan') }}" name="bahan_id" value="{{ $bahan->id }}">Simpan</button></td>
                                 </tr>
                             @endif
                         @endforeach
@@ -54,7 +55,7 @@
                 @if ($bahans->isNotEmpty())
                     <div class="recipe-add-row">
                         <label>Tambah bahan ke resep
-                            <select id="recipe-material" required>
+                            <select id="recipe-material">
                                 <option value="">Pilih bahan</option>
                                 @foreach ($bahans as $bahan)
                                     <option value="{{ $bahan->id }}" data-name="{{ $bahan->nama_bahan }}" data-unit="{{ $bahan->satuan }}">{{ $bahan->nama_bahan }}</option>
@@ -63,7 +64,7 @@
                         </label>
                         <label>Takaran
                             <span class="recipe-amount-control">
-                                <input id="recipe-amount" type="number" min="0.001" step="0.001" placeholder="0" required>
+                                <input id="recipe-amount" type="number" min="0.001" step="0.001" placeholder="0">
                                 <span id="recipe-unit" class="recipe-unit" aria-live="polite">-</span>
                             </span>
                         </label>
@@ -73,9 +74,6 @@
                     <p class="empty-state">Belum ada bahan yang dapat ditambahkan.</p>
                 @endif
             </form>
-            <div class="table-actions">
-                <button class="button button-primary" type="submit" form="recipe-form">Simpan Resep</button>
-            </div>
         @endif
     </section>
 @endsection
