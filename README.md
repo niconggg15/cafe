@@ -89,7 +89,7 @@ Login web hanya untuk Kasir dan Manajer. Pelanggan demo tersedia untuk mencoba f
 - Kategori menu pada aplikasi web mengikuti data master `Minuman` dan `Makanan`; label kategori dapat berbeda dari contoh pada wireframe.
 - Menu menjadi `Habis` jika stok salah satu bahan tidak cukup untuk satu porsi. Status `Nonaktif` yang dipilih Manajer tidak otomatis berubah menjadi `Aktif`.
 - Detail transaksi menyimpan snapshot harga jual, nama menu, dan resep saat pesanan dibuat. Mengubah harga menu tidak mengubah struk lama.
-- Pembatalan pesanan hanya diizinkan saat status `Baru` oleh Kasir. Stok yang dikembalikan dihitung memakai resep saat pembatalan; jika resep sudah berubah sejak transaksi dibuat, jumlah stok yang kembali dapat berbeda.
+- Pembatalan pesanan hanya diizinkan saat status `Baru` oleh Kasir. Stok dikembalikan memakai snapshot resep yang disimpan pada detail saat pesanan dibuat.
 - Service charge adalah 5% dari subtotal dan pajak 10% dari subtotal ditambah service charge. Metode bayar `Tunai`/`QRIS` hanya dicatat, bukan diproses oleh sistem.
 
 ## 8. Lembar self-check
@@ -127,7 +127,7 @@ Klaim di bawah ini berdasarkan implementasi web yang ada. Butir 4 dan 7 adalah b
 
 - APK dan REST API pelanggan sengaja berada di luar lingkup proyek web ini. Butir 12–14 pada PDF membahas aplikasi pelanggan dan tidak diklaim sebagai fitur yang sudah dikerjakan.
 - Fitur opsional O1–O5 tidak termasuk lingkup.
-- Pengembalian stok setelah resep berubah menggunakan resep terbaru, bukan snapshot resep transaksi.
+- Pengembalian stok setelah resep berubah tetap menggunakan snapshot resep transaksi, sehingga jumlah yang kembali sesuai dengan bahan yang benar-benar dipakai saat pesanan dibuat.
 
 ## 10. Referensi dan Bantuan
 
