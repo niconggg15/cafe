@@ -44,7 +44,7 @@
                 <thead><tr><th>Bahan</th><th>Satuan</th><th>Stok</th><th>Batas minimum</th></tr></thead>
                 <tbody>
                 @forelse ($menipis as $bahan)
-                    <tr><td class="table-primary">{{ $bahan->nama_bahan }}</td><td>{{ $bahan->satuan }}</td><td>{{ number_format($bahan->stok, 3, ',', '.') }}</td><td>{{ number_format($bahan->batas_minimum, 3, ',', '.') }}</td></tr>
+                    <tr><td class="table-primary">{{ $bahan->nama_bahan }}</td><td>{{ $bahan->satuan }}</td><td>{{ \App\Support\QuantityFormatter::format((float) $bahan->stok) }}</td><td>{{ \App\Support\QuantityFormatter::format((float) $bahan->batas_minimum) }}</td></tr>
                 @empty
                     <tr><td colspan="4" class="empty-state">Tidak ada bahan menipis.</td></tr>
                 @endforelse

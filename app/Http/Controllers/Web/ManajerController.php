@@ -12,9 +12,11 @@ use App\Models\StokMasuk;
 use App\Services\HppService;
 use App\Services\MenuStatusService;
 use App\Services\SupplierService;
+use App\Support\QuantityFormatter;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class ManajerController extends Controller
@@ -88,8 +90,8 @@ class ManajerController extends Controller
         $data = $request->validate([
             'nama_bahan' => ['required', 'string', 'max:255'],
             'satuan' => ['required', 'in:g,ml,pcs'],
-            'batas_minimum' => ['required', 'numeric', 'min:0'],
-            'harga_per_satuan' => ['required', 'numeric', 'min:0'],
+            'batas_minimum' => ['required', 'integer', 'min:0', 'max:999999999'],
+            'harga_per_satuan' => ['required', 'integer', 'min:0'],
         ]);
         $data['nama_bahan'] = trim($data['nama_bahan']);
         if (Bahan::where('nama_bahan', $data['nama_bahan'])->exists()) {
@@ -110,8 +112,8 @@ class ManajerController extends Controller
         $data = $request->validate([
             'nama_bahan' => ['required', 'string', 'max:255'],
             'satuan' => ['required', 'in:g,ml,pcs'],
-            'batas_minimum' => ['required', 'numeric', 'min:0'],
-            'harga_per_satuan' => ['required', 'numeric', 'min:0'],
+            'batas_minimum' => ['required', 'integer', 'min:0', 'max:999999999'],
+            'harga_per_satuan' => ['required', 'integer', 'min:0'],
         ]);
 
         if (Bahan::where('nama_bahan', $data['nama_bahan'])->where('id', '<>', $bahan->id)->exists()) {
@@ -133,20 +135,6 @@ class ManajerController extends Controller
         return redirect()->route('manajer.bahan')->with('success', 'Data bahan berhasil diperbarui.');
     }
 
-    public function hapusBahan(Bahan $bahan, MenuStatusService $menuStatus): RedirectResponse
-    {
-        $menuIds = $bahan->resep()->pluck('menu_id')->unique()->all();
-
-        DB::transaction(function () use ($bahan) {
-            $bahan->resep()->delete();
-            $bahan->stokMasuk()->delete();
-            $bahan->delete();
-        });
-
-        $menuStatus->segarkan($menuIds);
-
-        return redirect()->route('manajer.bahan')->with('success', 'Data bahan berhasil dihapus.');
-    }
 
     public function menu(Request $request): View
     {
@@ -167,7 +155,7 @@ class ManajerController extends Controller
         $data = $request->validate([
             'nama_menu' => ['required', 'string', 'max:255'],
             'kategori' => ['required', 'string', 'exists:kategori_menu,nama_kategori'],
-            'harga_jual' => ['required', 'numeric', 'min:0'],
+            'harga_jual' => ['required', 'integer', 'min:0'],
         ]);
         $data['nama_menu'] = trim($data['nama_menu']);
 
@@ -238,7 +226,7 @@ class ManajerController extends Controller
         $data = $request->validate([
             'menu_id' => ['required', 'exists:menu,id'],
             'bahan' => ['required', 'array', 'min:1'],
-            'bahan.*' => ['nullable', 'numeric', 'gt:0'],
+            'bahan.*' => ['nullable', 'integer', 'gt:0'],
         ]);
 
         $resep = collect($data['bahan'])
@@ -287,7 +275,7 @@ class ManajerController extends Controller
             'menu_id' => ['required', 'exists:menu,id'],
             'bahan_id' => ['required', 'integer', 'exists:bahan,id'],
             'bahan' => ['required', 'array'],
-            'bahan.*' => ['nullable', 'numeric', 'gt:0'],
+            'bahan.*' => ['nullable', 'integer', 'gt:0'],
         ]);
         $takaran = $data['bahan'][$data['bahan_id']] ?? null;
         if ($takaran === null || $takaran === '') {
@@ -345,18 +333,40 @@ class ManajerController extends Controller
         $data = $request->validate([
             'bahan_id' => ['required', 'exists:bahan,id'],
             'tanggal' => ['required', 'date'],
-            'jumlah' => ['required', 'numeric', 'gt:0'],
+            'jumlah' => ['required', 'integer', 'gt:0'],
+            'jenis' => ['required', 'in:Masuk,Keluar'],
         ]);
 
         DB::transaction(function () use ($data, $request, $menuStatus) {
             $bahan = Bahan::whereKey($data['bahan_id'])->lockForUpdate()->firstOrFail();
-            $bahan->stok = round((float) $bahan->stok + (float) $data['jumlah'], 3);
+            $jumlah = (float) $data['jumlah'];
+
+            if ($data['jenis'] === 'Keluar') {
+                if ((float) $bahan->stok < $jumlah) {
+                    throw ValidationException::withMessages([
+                        'jumlah' => 'Stok '.$bahan->nama_bahan.' tidak cukup. Tersedia '
+                            .QuantityFormatter::format((float) $bahan->stok).' '.$bahan->satuan.'.',
+                    ]);
+                }
+                $bahan->stok = round((float) $bahan->stok - $jumlah, 3);
+            } else {
+                $bahan->stok = round((float) $bahan->stok + $jumlah, 3);
+            }
             $bahan->save();
-            StokMasuk::create($data + ['user_id' => $request->user()->id]);
+            if ($data['jenis'] === 'Masuk') {
+                StokMasuk::create([
+                    'bahan_id' => $data['bahan_id'],
+                    'tanggal' => $data['tanggal'],
+                    'jumlah' => $data['jumlah'],
+                    'user_id' => $request->user()->id,
+                ]);
+            }
             $menuStatus->segarkan($bahan->resep()->pluck('menu_id')->all());
         });
 
-        return back()->with('success', 'Stok masuk berhasil dicatat.');
+        return back()->with('success', $data['jenis'] === 'Masuk'
+            ? 'Stok masuk berhasil dicatat.'
+            : 'Stok berhasil dikurangi.');
     }
 
     public function batasMinimum(): View
@@ -368,7 +378,7 @@ class ManajerController extends Controller
 
     public function simpanBatasMinimum(Request $request, Bahan $bahan): RedirectResponse
     {
-        $data = $request->validate(['batas_minimum' => ['required', 'numeric', 'min:0']]);
+        $data = $request->validate(['batas_minimum' => ['required', 'integer', 'min:0', 'max:999999999']]);
         $bahan->update($data);
 
         return back()->with('success', 'Batas minimum diperbarui.');
@@ -392,7 +402,7 @@ class ManajerController extends Controller
 
     public function simpanHarga(Request $request, Menu $menu): RedirectResponse
     {
-        $data = $request->validate(['harga_jual' => ['required', 'numeric', 'min:0']]);
+        $data = $request->validate(['harga_jual' => ['required', 'integer', 'min:0']]);
         $menu->harga_jual = $data['harga_jual'];
         $menu->save();
 

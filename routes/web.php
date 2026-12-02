@@ -39,7 +39,6 @@ Route::middleware(['auth', 'wajib-ganti-password'])->group(function () {
         Route::get('/bahan', [ManajerController::class, 'bahan'])->name('bahan');
         Route::post('/bahan', [ManajerController::class, 'simpanBahan'])->name('bahan.simpan');
         Route::put('/bahan/{bahan}', [ManajerController::class, 'ubahBahan'])->name('bahan.update');
-        Route::delete('/bahan/{bahan}', [ManajerController::class, 'hapusBahan'])->name('bahan.hapus');
         Route::get('/menu', [ManajerController::class, 'menu'])->name('menu');
         Route::post('/menu', [ManajerController::class, 'simpanMenu'])->name('menu.simpan');
         Route::put('/menu/{menu}', [ManajerController::class, 'simpanMenu'])->name('menu.update');

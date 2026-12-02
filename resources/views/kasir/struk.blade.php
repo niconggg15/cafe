@@ -30,7 +30,6 @@
                 <div><span>Pajak (10%)</span><strong>Rp{{ number_format($pesanan->pajak, 0, ',', '.') }}</strong></div>
                 <div class="grand-total"><span>TOTAL</span><strong>Rp{{ number_format($pesanan->total_bayar, 0, ',', '.') }}</strong></div>
             </div>
-            <p class="receipt-foot">Harga pada struk tidak berubah walau harga menu berubah.</p>
         </section>
         <div class="receipt-actions">
             <a class="button button-secondary" href="{{ route('kasir.pesanan.index') }}">Kembali ke Daftar Pesanan</a>

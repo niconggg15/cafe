@@ -352,6 +352,38 @@ class WebWorkflowTest extends TestCase
             ->assertSeeInOrder(['Teh Lemon', 'Mocha', 'Steak']);
     }
 
+    public function test_cashier_order_page_refreshes_sold_out_menu_when_ingredient_stock_is_available(): void
+    {
+        $kasir = User::create([
+            'nama' => 'Kasir',
+            'no_hp' => '081111111111',
+            'password' => Hash::make('password'),
+            'role' => 'Kasir',
+        ]);
+        $bahan = Bahan::create([
+            'nama_bahan' => 'Susu',
+            'satuan' => 'ml',
+            'stok' => 100,
+        ]);
+        $menu = Menu::create([
+            'nama_menu' => 'Latte',
+            'kategori' => 'Minuman',
+            'harga_jual' => 25000,
+            'status' => 'Habis',
+        ]);
+        Resep::create([
+            'menu_id' => $menu->id,
+            'bahan_id' => $bahan->id,
+            'takaran' => 20,
+        ]);
+
+        $this->actingAs($kasir)
+            ->get(route('kasir.pesanan.baru'))
+            ->assertOk();
+
+        $this->assertSame('Aktif', $menu->fresh()->status);
+    }
+
     public function test_cashier_and_manager_screens_render_with_live_laravel_data(): void
     {
         $this->seed(KategoriMenuSeeder::class);
@@ -424,8 +456,8 @@ class WebWorkflowTest extends TestCase
             ->assertSee('1 menu siap dijual')
             ->assertSee('Bahan menipis')
             ->assertSee('Susu UHT')
-            ->assertSee('50,000 ml')
-            ->assertSee('100,000 ml')
+            ->assertSee('50 ml')
+            ->assertSee('100 ml')
             ->assertSee('Penjualan per menu')
             ->assertSee('Kopi Senja')
             ->assertSeeInOrder(['Dashboard', 'Bahan', 'Menu', 'Resep'])
@@ -498,6 +530,7 @@ class WebWorkflowTest extends TestCase
             ->assertSee('Menipis')
             ->assertSee('form="batas-minimum-'.$aman->id.'"', false)
             ->assertSee('form="batas-minimum-'.$menipis->id.'"', false)
+            ->assertSee('max="999999999"', false)
             ->assertSee('g')
             ->assertSee('ml');
 
@@ -505,6 +538,14 @@ class WebWorkflowTest extends TestCase
             ->actingAs($manajer)
             ->put(route('manajer.batas-minimum.update', $menipis), ['batas_minimum' => 250])
             ->assertRedirect(route('manajer.batas-minimum'));
+
+        $this->assertSame(250.0, (float) $menipis->fresh()->batas_minimum);
+
+        $this->from(route('manajer.batas-minimum'))
+            ->actingAs($manajer)
+            ->put(route('manajer.batas-minimum.update', $menipis), ['batas_minimum' => '1000000000'])
+            ->assertRedirect(route('manajer.batas-minimum'))
+            ->assertSessionHasErrors('batas_minimum');
 
         $this->assertSame(250.0, (float) $menipis->fresh()->batas_minimum);
     }
@@ -717,6 +758,7 @@ class WebWorkflowTest extends TestCase
             'bahan_id' => $bahan->id,
             'tanggal' => '2026-11-15',
             'jumlah' => 100,
+            'jenis' => 'Masuk',
         ])->assertRedirect();
 
         $this->assertSame(100.0, (float) $bahan->fresh()->stok);
@@ -726,7 +768,45 @@ class WebWorkflowTest extends TestCase
         $this->assertDatabaseHas('stok_masuk', ['bahan_id' => $bahan->id, 'user_id' => $manager->id]);
     }
 
-    public function test_manager_can_update_and_delete_unused_material(): void
+    public function test_manager_can_reduce_stock_manually_and_cannot_reduce_below_zero(): void
+    {
+        $manager = User::create([
+            'nama' => 'Manajer',
+            'no_hp' => '081111111111',
+            'password' => Hash::make('password'),
+            'role' => 'Manajer',
+        ]);
+        $bahan = Bahan::create([
+            'nama_bahan' => 'Susu',
+            'satuan' => 'ml',
+            'stok' => 100,
+        ]);
+
+        $this->actingAs($manager)
+            ->post(route('manajer.stok-masuk.simpan'), [
+                'bahan_id' => $bahan->id,
+                'tanggal' => '2026-11-24',
+                'jumlah' => 30,
+                'jenis' => 'Keluar',
+            ])
+            ->assertRedirect()
+            ->assertSessionHas('success', 'Stok berhasil dikurangi.');
+
+        $this->assertSame(70.0, (float) $bahan->fresh()->stok);
+
+        $this->post(route('manajer.stok-masuk.simpan'), [
+            'bahan_id' => $bahan->id,
+            'tanggal' => '2026-11-24',
+            'jumlah' => 71,
+            'jenis' => 'Keluar',
+        ])
+            ->assertRedirect()
+            ->assertSessionHasErrors('jumlah');
+
+        $this->assertSame(70.0, (float) $bahan->fresh()->stok);
+    }
+
+    public function test_manager_can_update_but_cannot_delete_unused_material(): void
     {
         $manager = User::create([
             'nama' => 'Manajer',
@@ -745,7 +825,9 @@ class WebWorkflowTest extends TestCase
             ->get(route('manajer.bahan', ['edit_bahan_id' => $bahan->id]))
             ->assertOk()
             ->assertSee('<h2>Tambah bahan</h2>', false)
-            ->assertSee('<h2>Ubah bahan: Susu</h2>', false);
+            ->assertSee('<h2>Ubah bahan: Susu</h2>', false)
+            ->assertSee('name="batas_minimum" value="0"', false)
+            ->assertSee('name="harga_per_satuan" value="10"', false);
         $this->assertLessThan(
             strpos($editResponse->getContent(), '<h2>Ubah bahan: Susu</h2>'),
             strpos($editResponse->getContent(), '<h2>Tambah bahan</h2>'),
@@ -755,7 +837,7 @@ class WebWorkflowTest extends TestCase
             ->get(route('manajer.bahan'))
             ->assertOk()
             ->assertSee('Ubah')
-            ->assertSee('Hapus');
+            ->assertDontSee('Hapus');
 
         $this->put(route('manajer.bahan.update', $bahan), [
             'nama_bahan' => 'Susu UHT',
@@ -774,11 +856,10 @@ class WebWorkflowTest extends TestCase
         $this->assertNotNull($bahan->fresh()->harga_diperbarui_at);
         $this->get(route('manajer.bahan'))->assertDontSee('Ubah bahan: Susu UHT');
 
-        $this->delete(route('manajer.bahan.hapus', $bahan))->assertRedirect();
-        $this->assertDatabaseMissing('bahan', ['id' => $bahan->id]);
+        $this->assertDatabaseHas('bahan', ['id' => $bahan->id]);
     }
 
-    public function test_manager_can_delete_material_with_history(): void
+    public function test_manager_cannot_delete_material_with_history(): void
     {
         $manager = User::create([
             'nama' => 'Manajer',
@@ -806,17 +887,12 @@ class WebWorkflowTest extends TestCase
             ->assertSessionHasErrors('satuan');
 
         $this->get(route('manajer.bahan'))
-            ->assertSee('Hapus')
-            ->assertDontSee('disabled title="Tidak dapat dihapus karena masih memiliki stok atau riwayat."', false);
+            ->assertDontSee('Hapus');
 
-        $this->delete(route('manajer.bahan.hapus', $bahan))
-            ->assertRedirect(route('manajer.bahan'))
-            ->assertSessionHas('success');
-
-        $this->assertDatabaseMissing('bahan', ['id' => $bahan->id]);
-        $this->assertDatabaseMissing('resep', ['bahan_id' => $bahan->id]);
-        $this->assertDatabaseMissing('stok_masuk', ['bahan_id' => $bahan->id]);
-        $this->assertSame('Nonaktif', $menu->fresh()->status);
+        $this->assertDatabaseHas('bahan', ['id' => $bahan->id]);
+        $this->assertDatabaseHas('resep', ['bahan_id' => $bahan->id]);
+        $this->assertDatabaseHas('stok_masuk', ['bahan_id' => $bahan->id]);
+        $this->assertSame('Aktif', $menu->fresh()->status);
     }
 
     public function test_manager_can_toggle_menu_status_from_menu_list(): void
@@ -891,6 +967,7 @@ class WebWorkflowTest extends TestCase
             'bahan_id' => $bahan->id,
             'tanggal' => '2026-11-15',
             'jumlah' => 10,
+            'jenis' => 'Masuk',
         ])->assertRedirect();
         $this->assertDatabaseHas('stok_masuk', ['bahan_id' => $bahan->id]);
     }
@@ -994,7 +1071,9 @@ class WebWorkflowTest extends TestCase
             ->get(route('manajer.menu', ['edit_menu_id' => $menu->id]))
             ->assertOk()
             ->assertSee('<h2>Tambah menu</h2>', false)
-            ->assertSee('<h2>Ubah menu: Latte</h2>', false);
+            ->assertSee('<h2>Ubah menu: Latte</h2>', false)
+            ->assertSee('name="harga_jual" value="25000"', false)
+            ->assertDontSee('25000,00', false);
         $this->assertLessThan(
             strpos($editResponse->getContent(), '<h2>Ubah menu: Latte</h2>'),
             strpos($editResponse->getContent(), '<h2>Tambah menu</h2>'),

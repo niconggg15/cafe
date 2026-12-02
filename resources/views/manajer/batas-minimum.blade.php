@@ -12,9 +12,9 @@
             @forelse ($bahans as $bahan)
                 <tr>
                     <td class="table-primary">{{ $bahan->nama_bahan }}</td>
-                    <td>{{ rtrim(rtrim(number_format($bahan->stok, 3, ',', '.'), '0'), ',') }}</td>
+                    <td>{{ \App\Support\QuantityFormatter::format((float) $bahan->stok) }}</td>
                     <td>
-                        <input class="table-input" type="number" name="batas_minimum" value="{{ $bahan->batas_minimum }}" min="0" step="0.001" form="batas-minimum-{{ $bahan->id }}" required>
+                        <input class="table-input" type="number" name="batas_minimum" value="{{ \App\Support\QuantityFormatter::toInput((float) $bahan->batas_minimum) }}" min="0" max="999999999" step="1" form="batas-minimum-{{ $bahan->id }}" required>
                     </td>
                     <td>{{ $bahan->satuan }}</td>
                     <td>

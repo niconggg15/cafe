@@ -71,7 +71,7 @@
                         @csrf @method('PUT')
                         <label>Nama menu<input name="nama_menu" value="{{ old('nama_menu', $editMenu->nama_menu) }}" maxlength="255" required></label>
                         <label>Kategori<select name="kategori" required>@foreach ($kategoriMenus as $kategori)<option value="{{ $kategori }}" @selected(old('kategori', $editMenu->kategori) === $kategori)>{{ $kategori }}</option>@endforeach</select></label>
-                        <label>Harga jual (Rp)<input type="number" name="harga_jual" value="{{ old('harga_jual', $editMenu->harga_jual) }}" min="0" step="1" required></label>
+                        <label>Harga jual (Rp)<input type="number" name="harga_jual" value="{{ \App\Support\QuantityFormatter::toInput((float) old('harga_jual', $editMenu->harga_jual)) }}" min="0" step="1" required></label>
                         <div class="table-actions">
                             <button class="button button-primary" type="submit">Simpan Perubahan</button>
                             <a class="button button-secondary" href="{{ route('manajer.menu') }}#form-menu">Batal</a>

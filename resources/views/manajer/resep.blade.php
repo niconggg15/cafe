@@ -43,9 +43,13 @@
                             @if ($takaran !== null && $takaran !== '')
                                 <tr data-recipe-row data-bahan-id="{{ $bahan->id }}">
                                     <td>{{ $bahan->nama_bahan }}</td>
-                                    <td><input class="table-input" type="number" name="bahan[{{ $bahan->id }}]" value="{{ $takaran }}" min="0.001" step="0.001" required></td>
+                                    <td><input class="table-input" type="number" name="bahan[{{ $bahan->id }}]" value="{{ \App\Support\QuantityFormatter::toInput((float) $takaran) }}" min="1" step="1" required></td>
                                     <td>{{ $bahan->satuan }}</td>
-                                    <td><button class="button button-small button-primary" type="submit" formaction="{{ route('manajer.resep.takaran.simpan') }}" name="bahan_id" value="{{ $bahan->id }}">Simpan</button></td>
+                                    <td>
+                                        <div class="table-actions">
+                                            <button class="button button-small button-primary" type="submit" formaction="{{ route('manajer.resep.takaran.simpan') }}" name="bahan_id" value="{{ $bahan->id }}">Simpan</button>
+                                        </div>
+                                    </td>
                                 </tr>
                             @endif
                         @endforeach
@@ -64,7 +68,7 @@
                         </label>
                         <label>Takaran
                             <span class="recipe-amount-control">
-                                <input id="recipe-amount" type="number" min="0.001" step="0.001" placeholder="0">
+                                <input id="recipe-amount" type="number" min="1" step="1" placeholder="0">
                                 <span id="recipe-unit" class="recipe-unit" aria-live="polite">-</span>
                             </span>
                         </label>

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Web;
 use App\Http\Controllers\Controller;
 use App\Models\Menu;
 use App\Models\Pesanan;
+use App\Services\MenuStatusService;
 use App\Services\PesananService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -13,8 +14,10 @@ use Illuminate\View\View;
 
 class PesananController extends Controller
 {
-    public function baru(): View
+    public function baru(MenuStatusService $menuStatus): View
     {
+        $menuStatus->segarkan();
+
         $menus = Menu::with('resep')
             ->get()
             ->sortBy(function (Menu $menu) {

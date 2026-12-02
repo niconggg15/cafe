@@ -42,8 +42,8 @@
                     @foreach ($bahanMenipis as $bahan)
                         <tr>
                             <td class="table-primary">{{ $bahan->nama_bahan }}</td>
-                            <td>{{ number_format($bahan->stok, 3, ',', '.') }} {{ $bahan->satuan }}</td>
-                            <td>{{ number_format($bahan->batas_minimum, 3, ',', '.') }} {{ $bahan->satuan }}</td>
+                            <td>{{ \App\Support\QuantityFormatter::format((float) $bahan->stok) }} {{ $bahan->satuan }}</td>
+                            <td>{{ \App\Support\QuantityFormatter::format((float) $bahan->batas_minimum) }} {{ $bahan->satuan }}</td>
                         </tr>
                     @endforeach
                     </tbody>

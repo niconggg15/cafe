@@ -141,7 +141,6 @@ label span { color: var(--muted); font-weight: 400; }
 .receipt-lines { display: grid; gap: 10px; padding: 18px 0; }
 .receipt-lines > div { display: flex; justify-content: space-between; gap: 15px; color: #535a51; font-size: 12px; }
 .receipt-lines strong { color: var(--ink); }
-.receipt-foot { margin: 15px 0 0; color: var(--muted); font-size: 11px; text-align: center; }
 .manager-workspace { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(300px, 1fr); align-items: start; gap: 12px; }
 .manager-workspace-wide { display: grid; grid-template-columns: minmax(260px, .7fr) minmax(0, 1.3fr); align-items: start; gap: 18px; }
 .dashboard-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; }
@@ -280,11 +279,25 @@ label span { color: var(--muted); font-weight: 400; }
     .recipe-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .panel-head-inline { margin: -15px -15px 15px; }
 }
+@page {
+    size: A5;
+    margin: 4mm;
+}
 @media print {
     body { background: white; }
-    .sidebar, .page-head, .alert, .page-head-actions { display: none !important; }
+    .sidebar, .page-head, .alert, .page-head-actions, .receipt-actions { display: none !important; }
+    html, body { width: 100%; margin: 0; padding: 0; }
+    .app-shell { display: block; min-height: 0; }
     .main-content { width: 100%; margin: 0; padding: 0; }
-    .receipt { max-width: none; border: 0; }
+    .receipt-workspace { display: block; }
+    .receipt { width: 100%; max-width: none; padding: 4mm; border: 0; border-radius: 0; box-shadow: none; }
+    .receipt-head { gap: 1mm; padding-bottom: 3mm; font-size: 9pt; }
+    .receipt-head strong { margin-bottom: 1mm; font-size: 14pt; }
+    .receipt-lines { gap: 2mm; padding: 3mm 0; }
+    .receipt-lines > div { gap: 2mm; font-size: 9pt; }
+    .totals { gap: 1.5mm; padding: 3mm 0; }
+    .totals > div { gap: 2mm; font-size: 9pt; }
+    .totals .grand-total { margin-top: 1mm; padding-top: 2mm; font-size: 11pt; }
 }
 @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }

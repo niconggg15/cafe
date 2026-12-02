@@ -16,15 +16,11 @@
                         <tr>
                             <td class="table-primary">{{ $bahan->nama_bahan }}</td>
                             <td>{{ $bahan->satuan }}</td>
-                            <td>{{ number_format($bahan->stok, 3, ',', '.') }}</td>
+                            <td>{{ \App\Support\QuantityFormatter::format((float) $bahan->stok) }}</td>
                             <td>Rp{{ number_format($bahan->harga_per_satuan, 0, ',', '.') }}</td>
                             <td>
                                 <div class="table-actions">
                                     <a class="button button-small button-secondary" href="{{ route('manajer.bahan', ['edit_bahan_id' => $bahan->id, 'page' => $bahans->currentPage()]) }}#edit-bahan">Ubah</a>
-                                    <form method="POST" action="{{ route('manajer.bahan.hapus', $bahan) }}" onsubmit="return confirm('Hapus bahan ini beserta riwayat dan penggunaannya pada resep?')">
-                                        @csrf @method('DELETE')
-                                        <button class="button button-small button-danger" type="submit">Hapus</button>
-                                    </form>
                                 </div>
                             </td>
                         </tr>
@@ -44,8 +40,8 @@
                     @csrf
                     <label>Nama bahan<input name="nama_bahan" value="{{ $editBahan ? '' : old('nama_bahan') }}" maxlength="255" required></label>
                     <label>Satuan dasar<select name="satuan" required><option value="g">g</option><option value="ml">ml</option><option value="pcs">pcs</option></select></label>
-                    <label>Batas minimum<input type="number" name="batas_minimum" value="{{ $editBahan ? 0 : old('batas_minimum', 0) }}" min="0" step="0.001" required></label>
-                    <label>Harga per satuan<input type="number" name="harga_per_satuan" value="{{ $editBahan ? 0 : old('harga_per_satuan', 0) }}" min="0" step="0.01" required></label>
+                    <label>Batas minimum<input type="number" name="batas_minimum" value="{{ $editBahan ? 0 : old('batas_minimum', 0) }}" min="0" max="999999999" step="1" required></label>
+                    <label>Harga per satuan<input type="number" name="harga_per_satuan" value="{{ $editBahan ? 0 : old('harga_per_satuan', 0) }}" min="0" step="1" required></label>
                     <button class="button button-primary" type="submit">Simpan</button>
                 </form>
             </section>
@@ -69,8 +65,8 @@
                                 </select>
                             @endif
                         </label>
-                        <label>Batas minimum<input type="number" name="batas_minimum" value="{{ old('batas_minimum', $editBahan->batas_minimum) }}" min="0" step="0.001" required></label>
-                        <label>Harga per satuan<input type="number" name="harga_per_satuan" value="{{ old('harga_per_satuan', $editBahan->harga_per_satuan) }}" min="0" step="0.01" required></label>
+                        <label>Batas minimum<input type="number" name="batas_minimum" value="{{ \App\Support\QuantityFormatter::toInput((float) old('batas_minimum', $editBahan->batas_minimum)) }}" min="0" max="999999999" step="1" required></label>
+                        <label>Harga per satuan<input type="number" name="harga_per_satuan" value="{{ \App\Support\QuantityFormatter::toInput((float) old('harga_per_satuan', $editBahan->harga_per_satuan)) }}" min="0" step="1" required></label>
                         <div class="table-actions">
                             <button class="button button-primary" type="submit">Simpan Perubahan</button>
                             <a class="button button-secondary" href="{{ route('manajer.bahan') }}#form-bahan">Batal</a>

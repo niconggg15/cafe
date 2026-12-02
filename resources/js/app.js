@@ -139,7 +139,7 @@ document.addEventListener('DOMContentLoaded', () => {
             materialSelect.reportValidity();
             return;
         }
-        if (!Number.isFinite(amount) || amount <= 0) {
+        if (!Number.isInteger(amount) || amount <= 0) {
             amountInput.reportValidity();
             return;
         }
@@ -155,14 +155,16 @@ document.addEventListener('DOMContentLoaded', () => {
             const input = document.createElement('input');
             input.className = 'table-input';
             input.type = 'number';
-            input.min = '0.001';
-            input.step = '0.001';
+            input.min = '1';
+            input.step = '1';
             input.required = true;
             input.name = `bahan[${id}]`;
             amountCell.append(input);
             const unit = document.createElement('td');
             unit.textContent = option.dataset.unit;
             const actionCell = document.createElement('td');
+            const actionRow = document.createElement('div');
+            actionRow.className = 'table-actions';
             const saveButton = document.createElement('button');
             saveButton.className = 'button button-small button-primary';
             saveButton.type = 'submit';
@@ -170,7 +172,8 @@ document.addEventListener('DOMContentLoaded', () => {
             saveButton.name = 'bahan_id';
             saveButton.value = id;
             saveButton.textContent = 'Simpan';
-            actionCell.append(saveButton);
+            actionRow.append(saveButton);
+            actionCell.append(actionRow);
             row.append(name, amountCell, unit, actionCell);
             rows.append(row);
         }
@@ -183,6 +186,7 @@ document.addEventListener('DOMContentLoaded', () => {
         updateSelectedUnit();
         updateAvailableMaterials();
         updateRecipeState();
+        row.querySelector('button[formaction]').click();
     });
 
     updateSelectedUnit();
